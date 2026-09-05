@@ -1,3 +1,7 @@
+// Installs Zod's AOT compiler: every schema constructed after this point is compiled to a
+// generated fast path on its first parse, falling back to the runtime parser for anything it
+// can't model. Must stay the first import — schemas built before it runs are never compiled.
+import 'zod/compile'
 import {
 	InstanceBase,
 	InstanceStatus,
