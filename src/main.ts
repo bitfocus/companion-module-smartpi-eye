@@ -84,7 +84,8 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 	#statusManager = new StatusManager(this, { status: InstanceStatus.Connecting, message: 'Initialising' }, 2000)
 	#dispatcher: Agent | undefined
 	#pollTimer: NodeJS.Timeout | undefined
-	#polling = false
+	/** The controller signal of the poll in flight, if there is one. */
+	#pollSignal: AbortSignal | undefined
 	#mode: GetModesResponse | undefined
 	#groups: GetGroupsResponse | undefined
 	#messages: GetMessagesResponse | undefined
@@ -181,11 +182,13 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 	 * those definitions once if any of them changed.
 	 */
 	async #poll(): Promise<void> {
-		// A slow response must not let cycles stack up behind each other
-		if (this.#polling) return
-		this.#polling = true
-
 		const signal = this.#controller.signal
+
+		// A slow response must not let cycles stack up behind each other. A poll from before a
+		// config change doesn't count: it is being aborted, and must not hold the new config's
+		// first poll back by a whole interval
+		if (this.#pollSignal === signal) return
+		this.#pollSignal = signal
 
 		try {
 			const [modes, groups, messages, status, jobs] = await Promise.all([
@@ -260,7 +263,7 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 				err instanceof Error ? err.message : String(err),
 			)
 		} finally {
-			this.#polling = false
+			if (this.#pollSignal === signal) this.#pollSignal = undefined
 		}
 	}
 
