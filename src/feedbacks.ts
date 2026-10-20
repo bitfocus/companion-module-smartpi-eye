@@ -16,6 +16,7 @@ export type FeedbacksSchema = {
 			group: number
 			message: number
 		}
+		result: string
 	}
 }
 
